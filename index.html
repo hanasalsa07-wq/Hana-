@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asesmen Kimia SMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3f3;--card:#fff;--ink:#12262b;--muted:#566b70;--line:#cfdcde;--accent:#0b6b73;--ok:#18794e;--okbg:#e3f4ea;--no:#b3261e;--nobg:#fbe6e4}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1a1d;--card:#15262a;--ink:#e6f0f1;--muted:#9bb2b6;--line:#2a4248;--accent:#5cc4cc;--ok:#6fd49c;--okbg:#17372a;--no:#ff8f86;--nobg:#3d1f1d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Instrument Sans',system-ui,sans-serif;line-height:1.6;min-height:100vh;display:flex;justify-content:center;padding:24px 16px}
+main{width:100%;max-width:640px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 8px}
+p{margin:0 0 14px}
+.muted{color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input{width:100%;padding:12px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+button{font:inherit;font-weight:600;cursor:pointer;border-radius:10px;border:1px solid var(--accent);padding:12px 20px;background:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){button.primary{color:#062a2e}}
+button:disabled{opacity:.55;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.hidden{display:none}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:6px 0 20px}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.q{font-size:1.2rem;font-weight:600;margin-bottom:20px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.choices button{background:var(--card);color:var(--ink);border:2px solid var(--line);padding:16px}
+.choices button:hover:not(:disabled){border-color:var(--accent)}
+.choices button.ok{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.choices button.no{background:var(--nobg);border-color:var(--no);color:var(--no)}
+.fb{margin-top:18px;padding:14px 16px;border-radius:10px;border-left:5px solid}
+.fb.ok{background:var(--okbg);border-color:var(--ok)}
+.fb.no{background:var(--nobg);border-color:var(--no)}
+.fb b{display:block;margin-bottom:4px}
+.next{margin-top:18px;width:100%}
+.score{font-size:3rem;font-weight:700;line-height:1;margin:6px 0}
+.rev{border-top:1px solid var(--line);padding:12px 0;font-size:.95rem}
+.rev:first-child{border-top:0}
+.tag{font-weight:700}.tag.ok{color:var(--ok)}.tag.no{color:var(--no)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+#status{margin-top:12px;font-weight:600}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+
+<section id="start" class="card">
+  <h1>Asesmen Kimia SMA</h1>
+  <p class="muted">30 pernyataan. Pilih Benar atau Salah, lalu baca penjelasannya. Hasil bisa dikirim ke guru di akhir.</p>
+  <label for="nama">Nama</label>
+  <input id="nama" autocomplete="name">
+  <label for="kelas">Kelas</label>
+  <input id="kelas" placeholder="contoh: XI IPA 2">
+  <div class="row"><button class="primary" id="mulai">Mulai asesmen</button></div>
+</section>
+
+<section id="quiz" class="card hidden">
+  <div class="muted" id="count"></div>
+  <div class="bar"><i id="prog"></i></div>
+  <div class="q" id="soal"></div>
+  <div class="choices">
+    <button id="bBenar">Benar</button>
+    <button id="bSalah">Salah</button>
+  </div>
+  <div id="fb" class="fb hidden" aria-live="polite"></div>
+  <button class="next primary hidden" id="next">Soal berikutnya</button>
+</section>
+
+<section id="result" class="card hidden">
+  <h1>Hasil asesmen</h1>
+  <div class="muted" id="siswa"></div>
+  <div class="score" id="skor"></div>
+  <p class="muted" id="nilai"></p>
+  <div class="row">
+    <button class="primary" id="kirim">Kirim hasil ke email guru</button>
+    <button id="ulang" style="background:transparent;color:var(--ink);border-color:var(--line)">Ulangi</button>
+  </div>
+  <div id="status" aria-live="polite"></div>
+  <h2 style="margin-top:28px;font-size:1.2rem">Pembahasan</h2>
+  <div id="review"></div>
+</section>
+
+</main>
+<script>
+// ====== PENGATURAN ======
+// Ganti dengan alamat email Anda. Email pertama yang masuk akan meminta aktivasi dari FormSubmit.
+const EMAIL_TUJUAN = "EMAIL_ANDA@gmail.com";
+
+// ====== BANK SOAL: [pernyataan, jawaban benar (true/false), penjelasan] ======
+const SOAL = [
+["Nomor atom menyatakan jumlah proton dalam inti atom.", true, "Jumlah proton sama dengan nomor atom dan menentukan identitas suatu unsur."],
+["Isotop adalah atom-atom unsur yang sama dengan jumlah neutron yang sama.", false, "Isotop memiliki jumlah proton sama tetapi jumlah neutron berbeda, sehingga nomor massanya berbeda."],
+["Konfigurasi elektron atom Na (nomor atom 11) adalah 2 8 1.", true, "Na memiliki 1 elektron valensi di kulit ketiga, sehingga berada di golongan IA."],
+["Dalam satu periode, dari kiri ke kanan jari-jari atom cenderung bertambah besar.", false, "Jari-jari atom cenderung mengecil karena muatan inti efektif bertambah sehingga elektron tertarik lebih kuat."],
+["Energi ionisasi pertama He lebih besar daripada Li.", true, "Elektron He sulit dilepas karena kulitnya penuh dan dekat inti, sedangkan Li mudah melepas satu elektron terluarnya."],
+["Ikatan dalam senyawa NaCl adalah ikatan kovalen.", false, "NaCl terbentuk dari serah terima elektron antara logam Na dan nonlogam Cl, sehingga berikatan ion."],
+["Molekul H₂O berbentuk bengkok (V).", true, "Atom O pusat memiliki 2 pasangan elektron ikatan dan 2 pasangan elektron bebas, sehingga bentuknya bengkok."],
+["Ikatan hidrogen menyebabkan titik didih H₂O lebih tinggi daripada H₂S.", true, "Antarmolekul H₂O terbentuk ikatan hidrogen yang kuat sehingga butuh lebih banyak energi untuk mendidih."],
+["CO₂ bersifat polar karena memiliki ikatan C=O yang polar.", false, "Ikatan C=O memang polar, tetapi bentuk molekul linear simetris membuat momen dipol saling meniadakan, sehingga CO₂ nonpolar."],
+["Massa molekul relatif (Mr) H₂SO₄ adalah 98 (Ar H=1, S=32, O=16).", true, "Mr = (2×1) + 32 + (4×16) = 98."],
+["Satu mol zat mengandung 6,02 × 10²³ partikel.", true, "Itulah bilangan Avogadro, jumlah partikel dalam 1 mol zat apa pun."],
+["Pada reaksi 2H₂ + O₂ → 2H₂O, 2 mol H₂ membutuhkan 2 mol O₂.", false, "Perbandingan koefisien H₂ : O₂ = 2 : 1, sehingga 2 mol H₂ hanya membutuhkan 1 mol O₂."],
+["Menurut hukum kekekalan massa, massa zat sebelum dan sesudah reaksi dalam sistem tertutup sama.", true, "Hukum Lavoisier: massa tidak hilang atau tercipta, atom hanya tersusun ulang."],
+["Larutan dengan pH 3 lebih asam daripada larutan dengan pH 5.", true, "pH lebih kecil berarti [H⁺] lebih besar; selisih 2 satuan pH berarti 100 kali lebih pekat."],
+["Larutan NaOH 0,01 M memiliki pH 12.", true, "NaOH basa kuat: [OH⁻] = 10⁻², pOH = 2, sehingga pH = 14 − 2 = 12."],
+["Asam kuat hanya terionisasi sebagian dalam air.", false, "Asam kuat terionisasi sempurna (derajat ionisasi = 1); yang terionisasi sebagian adalah asam lemah."],
+["Campuran CH₃COOH dan CH₃COONa membentuk larutan penyangga.", true, "Asam lemah berpasangan dengan basa konjugasinya (dari garam), sehingga pH tahan terhadap penambahan sedikit asam atau basa."],
+["Reaksi eksoterm melepaskan kalor ke lingkungan dan memiliki ΔH negatif.", true, "Energi produk lebih rendah daripada pereaksi, sehingga ΔH = H produk − H pereaksi bernilai negatif."],
+["Katalis dapat mengubah nilai ΔH suatu reaksi.", false, "Katalis hanya menurunkan energi aktivasi sehingga reaksi lebih cepat; ΔH tidak berubah."],
+["Menaikkan suhu umumnya mempercepat laju reaksi.", true, "Partikel bergerak lebih cepat dan lebih banyak yang memiliki energi di atas energi aktivasi, sehingga tumbukan efektif meningkat."],
+["Memperbesar luas permukaan zat padat akan memperlambat laju reaksi.", false, "Luas permukaan yang lebih besar memperbanyak bidang sentuh sehingga tumbukan meningkat dan reaksi lebih cepat."],
+["Pada kesetimbangan dinamis, reaksi maju dan reaksi balik berhenti.", false, "Kedua reaksi tetap berlangsung dengan laju yang sama, sehingga konsentrasi zat tampak tetap."],
+["Menurut asas Le Chatelier, penambahan konsentrasi pereaksi menggeser kesetimbangan ke arah produk.", true, "Sistem melawan gangguan dengan mengurangi pereaksi yang ditambahkan, sehingga produk bertambah."],
+["Bilangan oksidasi Mn dalam KMnO₄ adalah +7.", true, "+1 (K) + x + 4(−2) = 0, sehingga x = +7."],
+["Oksidasi adalah peristiwa penangkapan elektron.", false, "Oksidasi adalah pelepasan elektron (kenaikan bilangan oksidasi); penangkapan elektron disebut reduksi."],
+["Pada sel volta, oksidasi terjadi di anoda.", true, "Anoda selalu tempat oksidasi; pada sel volta anoda bermuatan negatif."],
+["Rumus umum alkana adalah CₙH₂ₙ₊₂.", true, "Contoh: metana CH₄ (n=1), etana C₂H₆ (n=2), propana C₃H₈ (n=3)."],
+["Etena (C₂H₄) termasuk hidrokarbon jenuh.", false, "Etena memiliki ikatan rangkap dua C=C sehingga tergolong hidrokarbon tak jenuh (alkena)."],
+["Isomer adalah senyawa dengan rumus molekul sama tetapi rumus struktur berbeda.", true, "Contoh: butana dan 2-metilpropana sama-sama C₄H₁₀ dengan susunan atom berbeda."],
+["Titik didih larutan lebih rendah daripada titik didih pelarut murninya.", false, "Zat terlarut nonvolatil menaikkan titik didih (kenaikan titik didih, sifat koligatif larutan)."]
+];
+
+// ====== LOGIKA ======
+const $ = id => document.getElementById(id);
+let idx = 0, jawab = [];
+
+function tampil(id){ ["start","quiz","result"].forEach(s => $(s).classList.toggle("hidden", s !== id)); window.scrollTo(0,0); }
+
+function muatSoal(){
+  const [q] = SOAL[idx];
+  $("count").textContent = "Soal " + (idx+1) + " dari " + SOAL.length;
+  $("prog").style.width = (idx / SOAL.length * 100) + "%";
+  $("soal").textContent = q;
+  ["bBenar","bSalah"].forEach(b => { $(b).disabled = false; $(b).className = ""; });
+  $("fb").classList.add("hidden");
+  $("next").classList.add("hidden");
+}
+
+function pilih(nilai){
+  const [, benar, penjelasan] = SOAL[idx];
+  const tepat = nilai === benar;
+  jawab[idx] = nilai;
+  $("bBenar").disabled = $("bSalah").disabled = true;
+  const bp = nilai ? $("bBenar") : $("bSalah");
+  bp.classList.add(tepat ? "ok" : "no");
+  if(!tepat) (benar ? $("bBenar") : $("bSalah")).classList.add("ok");
+  const fb = $("fb");
+  fb.className = "fb " + (tepat ? "ok" : "no");
+  fb.innerHTML = "<b>" + (tepat ? "Jawaban benar" : "Jawaban kurang tepat. Yang benar: " + (benar ? "Benar" : "Salah")) + "</b>";
+  fb.appendChild(document.createTextNode(penjelasan));
+  $("next").textContent = idx === SOAL.length - 1 ? "Lihat hasil" : "Soal berikutnya";
+  $("next").classList.remove("hidden");
+  $("next").focus();
+}
+
+function hitung(){ return SOAL.reduce((n, s, i) => n + (jawab[i] === s[1] ? 1 : 0), 0); }
+
+function selesai(){
+  const skor = hitung(), nilai = Math.round(skor / SOAL.length * 100);
+  $("siswa").textContent = $("nama").value.trim() + " · " + $("kelas").value.trim();
+  $("skor").textContent = skor + " / " + SOAL.length;
+  $("nilai").textContent = "Nilai: " + nilai;
+  const rev = $("review"); rev.innerHTML = "";
+  SOAL.forEach((s, i) => {
+    const tepat = jawab[i] === s[1];
+    const d = document.createElement("div"); d.className = "rev";
+    const t = document.createElement("span"); t.className = "tag " + (tepat ? "ok" : "no");
+    t.textContent = (tepat ? "Benar" : "Salah") + " · ";
+    d.append(t, document.createTextNode((i+1) + ". " + s[0] + " Jawaban Anda: " + (jawab[i] ? "Benar" : "Salah") + ". Kunci: " + (s[1] ? "Benar" : "Salah") + ". " + s[2]));
+    rev.appendChild(d);
+  });
+  $("status").textContent = ""; $("kirim").disabled = false;
+  tampil("result");
+}
+
+async function kirim(){
+  const skor = hitung(), nilai = Math.round(skor / SOAL.length * 100);
+  const detail = SOAL.map((s, i) => (i+1) + ". " + (jawab[i] === s[1] ? "[BENAR]" : "[SALAH]") + " jawaban siswa: " + (jawab[i] ? "Benar" : "Salah") + " | kunci: " + (s[1] ? "Benar" : "Salah")).join("\n");
+  $("kirim").disabled = true; $("status").textContent = "Mengirim…";
+  try{
+    const r = await fetch("https://formsubmit.co/ajax/" + EMAIL_TUJUAN, {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "Accept": "application/json"},
+      body: JSON.stringify({
+        _subject: "Hasil Asesmen Kimia: " + $("nama").value.trim() + " (" + $("kelas").value.trim() + ")",
+        _template: "table",
+        Nama: $("nama").value.trim(),
+        Kelas: $("kelas").value.trim(),
+        Skor: skor + " dari " + SOAL.length,
+        Nilai: nilai,
+        Rincian: detail
+      })
+    });
+    const j = await r.json();
+    if(!r.ok || j.success === "false") throw new Error(j.message || "Gagal");
+    $("status").textContent = "Hasil terkirim.";
+  }catch(e){
+    $("status").textContent = "Gagal mengirim. Periksa koneksi, lalu coba lagi.";
+    $("kirim").disabled = false;
+  }
+}
+
+$("mulai").onclick = () => {
+  if(!$("nama").value.trim() || !$("kelas").value.trim()){ alert("Isi nama dan kelas terlebih dahulu."); return; }
+  idx = 0; jawab = []; tampil("quiz"); muatSoal();
+};
+$("bBenar").onclick = () => pilih(true);
+$("bSalah").onclick = () => pilih(false);
+$("next").onclick = () => { if(idx < SOAL.length - 1){ idx++; muatSoal(); } else selesai(); };
+$("kirim").onclick = kirim;
+$("ulang").onclick = () => tampil("start");
+</script>
+</body>
+</html>
